@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pronunciation Assessment</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎤 Pronunciation Practice</h1>
+      <p class="subtitle">Improve your English pronunciation with instant feedback</p>
+    </header>
+
+    <main>
+      <!-- Sentence Display Section -->
+      <section class="sentence-section">
+        <div class="sentence-card">
+          <div class="sentence-header">
+            <span class="difficulty-badge" id="difficultyBadge">Easy</span>
+            <span class="category-badge" id="categoryBadge">Greeting</span>
+          </div>
+          <p class="sentence-text" id="sentenceText">Loading...</p>
+          <button class="btn btn-secondary" id="newSentenceBtn">
+            <span class="icon">🔄</span> New Sentence
+          </button>
+        </div>
+      </section>
+
+      <!-- Recording Section -->
+      <section class="recording-section">
+        <div class="recording-controls">
+          <button class="btn btn-record" id="recordBtn">
+            <span class="record-icon"></span>
+            <span id="recordBtnText">Start Recording</span>
+          </button>
+          <div class="recording-status" id="recordingStatus">
+            Press the button and read the sentence aloud
+          </div>
+          <div class="audio-visualizer" id="audioVisualizer">
+            <canvas id="visualizerCanvas"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Results Section -->
+      <section class="results-section" id="resultsSection" style="display: none;">
+        <h2>Assessment Results</h2>
+
+        <div class="recognized-text" id="recognizedText"></div>
+
+        <div class="scores-grid">
+          <div class="score-card">
+            <div class="score-value" id="pronunciationScore">--</div>
+            <div class="score-label">Overall Score</div>
+          </div>
+          <div class="score-card">
+            <div class="score-value" id="accuracyScore">--</div>
+            <div class="score-label">Accuracy</div>
+          </div>
+          <div class="score-card">
+            <div class="score-value" id="fluencyScore">--</div>
+            <div class="score-label">Fluency</div>
+          </div>
+          <div class="score-card">
+            <div class="score-value" id="completenessScore">--</div>
+            <div class="score-label">Completeness</div>
+          </div>
+        </div>
+
+        <div class="feedback-section">
+          <h3>Feedback</h3>
+          <p class="overall-feedback" id="overallFeedback"></p>
+          <ul class="suggestions-list" id="suggestionsList"></ul>
+        </div>
+
+        <div class="word-details-section" id="wordDetailsSection">
+          <h3>Word-by-Word Analysis</h3>
+          <div class="word-details" id="wordDetails"></div>
+        </div>
+      </section>
+
+      <!-- Loading Overlay -->
+      <div class="loading-overlay" id="loadingOverlay" style="display: none;">
+        <div class="spinner"></div>
+        <p>Analyzing your pronunciation...</p>
+      </div>
+    </main>
+
+    <footer>
+      <p>Powered by Azure Speech Services</p>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

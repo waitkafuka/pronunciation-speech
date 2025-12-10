@@ -1,0 +1,666 @@
+Skip to main contentSkip to Ask Learn chat experience
+Learn
+Sign in
+Azure
+Search
+Find by title
+Speech service documentation
+Speech service overview
+What's new
+Language and voice support
+Region support
+Pricing
+Quotas and limits
+Speech Studio
+Speech to text documentation
+Speech to text overview
+Speech to text quickstart
+Fast transcription API
+How to use Pronunciation Assessment
+Improve recognition with phrase list
+Display text formatting
+Whisper model from OpenAI
+Speech to text FAQ
+Learn  Azure  Microsoft Foundry  Speech Service 
+Use pronunciation assessment
+Choose a programming language or tool
+In this article, you learn how to evaluate a user's speech pronunciation with speech to text in the Speech SDK. Pronunciation assessment gives speakers feedback on the accuracy and fluency of spoken audio.
+
+ Note
+
+Pronunciation assessment uses a specific version of the speech to text model, different from the standard speech to text model, to ensure consistent and accurate pronunciation assessment.
+
+Availability and pricing
+For information about the availability of pronunciation assessment, see supported languages and available regions.
+
+As a baseline, usage of pronunciation assessment costs the same as speech to text for Standard or commitment tier pricing. If you purchase a commitment tier for speech to text, the spend for pronunciation assessment goes towards meeting the commitment. For more information, see Pricing.
+
+Streaming vs. continuous mode
+Pronunciation assessment supports uninterrupted streaming mode. The recording time can be unlimited through the Speech SDK. As long as you don't stop recording, the evaluation process doesn't finish and you can pause and resume evaluation conveniently.
+
+For how to use Pronunciation Assessment in streaming mode in your own application, see sample code.
+
+If your audio file exceeds 30 seconds, use continuous mode for processing. In continuous mode, the EnableMiscue option is not supported. To obtain Omission and Insertion tags, you need to compare the recognized results with the reference text. You can find a sample implementation for continuous mode on GitHub.
+
+Set configuration parameters
+In the SpeechRecognizer, you can specify the language to learn or practice improving pronunciation. The default locale is en-US. To learn how to specify the learning language for pronunciation assessment in your own application, you can use the following sample code.
+
+JavaScript
+speechConfig.speechRecognitionLanguage = "en-US";
+ Tip
+
+If you aren't sure which locale to set for a language that has multiple locales, try each locale separately. For instance, for Spanish, try es-ES and es-MX. Determine which locale scores higher for your scenario.
+
+You must create a PronunciationAssessmentConfig object. You can set EnableProsodyAssessment to enable prosody assessment. For more information, see configuration methods.
+
+JavaScript
+var pronunciationAssessmentConfig = new sdk.PronunciationAssessmentConfig(
+    referenceText: "",
+    gradingSystem: sdk.PronunciationAssessmentGradingSystem.HundredMark,
+    granularity: sdk.PronunciationAssessmentGranularity.Phoneme,
+    enableMiscue: false);
+pronunciationAssessmentConfig.enableProsodyAssessment();
+This table lists some of the key configuration parameters for pronunciation assessment.
+
+Parameter	Description
+ReferenceText	The text that the pronunciation is evaluated against.
+
+The ReferenceText parameter is optional. Set the reference text if you want to run a scripted assessment for the reading language learning scenario. Don't set the reference text if you want to run an unscripted assessment.
+
+For pricing differences between scripted and unscripted assessment, see Pricing.
+GradingSystem	The point system for score calibration. FivePoint gives a 0-5 floating point score. HundredMark gives a 0-100 floating point score. Default: FivePoint.
+Granularity	Determines the lowest level of evaluation granularity. Returns scores for levels greater than or equal to the minimal value. Accepted values are Phoneme, which shows the score on the full text, word, syllable, and phoneme level, Word, which shows the score on the full text and word level, or FullText, which shows the score on the full text level only. The provided full reference text can be a word, sentence, or paragraph. It depends on your input reference text. Default: Phoneme.
+EnableMiscue	Enables miscue calculation when the pronounced words are compared to the reference text. Enabling miscue is optional. If this value is True, the ErrorType result value can be set to Omission or Insertion based on the comparison. Values are False and True. Default: False. To enable miscue calculation, set the EnableMiscue to True. You can refer to the code snippet above the table.
+ScenarioId	A GUID for a customized point system.
+Configuration methods
+This table lists some of the optional methods you can set for the PronunciationAssessmentConfig object.
+
+ Note
+
+Prosody assessment is only available in the en-US locale.
+
+To explore the prosody assessment, upgrade to the SDK version 1.35.0 or later.
+
+Method	Description
+EnableProsodyAssessment	Enables prosody assessment for your pronunciation evaluation. This feature assesses aspects like stress, intonation, speaking speed, and rhythm. This feature provides insights into the naturalness and expressiveness of your speech.
+
+Enabling prosody assessment is optional. If this method is called, the ProsodyScore result value is returned.
+Get pronunciation assessment results
+When speech is recognized, you can request the pronunciation assessment results as SDK objects or a JSON string.
+
+JavaScript
+var speechRecognizer = SpeechSDK.SpeechRecognizer.FromConfig(speechConfig, audioConfig);
+// (Optional) get the session ID
+speechRecognizer.sessionStarted = (s, e) => {
+    console.log(`SESSION ID: ${e.sessionId}`);
+};
+pronunciationAssessmentConfig.applyTo(speechRecognizer);
+
+speechRecognizer.recognizeOnceAsync((speechRecognitionResult: SpeechSDK.SpeechRecognitionResult) => {
+    // The pronunciation assessment result as a Speech SDK object
+    var pronunciationAssessmentResult = SpeechSDK.PronunciationAssessmentResult.fromResult(speechRecognitionResult);
+
+    // The pronunciation assessment result as a JSON string
+    var pronunciationAssessmentResultJson = speechRecognitionResult.properties.getProperty(SpeechSDK.PropertyId.SpeechServiceResponse_JsonResult);
+},
+{});
+To learn how to specify the learning language for pronunciation assessment in your own application, see sample code.
+
+Result parameters
+Depending on whether you're using scripted or unscripted assessment, you can get different pronunciation assessment results. Scripted assessment is for the reading language learning scenario. Unscripted assessment is for the speaking language learning scenario.
+
+ Note
+
+For pricing differences between scripted and unscripted assessment, see Pricing.
+
+Scripted assessment results
+This table lists some of the key pronunciation assessment results for the scripted assessment, or reading scenario.
+
+Parameter	Description	Granularity
+AccuracyScore	Pronunciation accuracy of the speech. Accuracy indicates how closely the phonemes match a native speaker's pronunciation. Syllable, word, and full text accuracy scores are aggregated from the phoneme-level accuracy score, and refined with assessment objectives.	Phoneme level，
+Syllable level (en-US only)，
+Word level，
+Full Text level
+FluencyScore	Fluency of the given speech. Fluency indicates how closely the speech matches a native speaker's use of silent breaks between words.	Full Text level
+CompletenessScore	Completeness of the speech, calculated by the ratio of pronounced words to the input reference text.	Full Text level
+ProsodyScore	Prosody of the given speech. Prosody indicates how natural the given speech is, including stress, intonation, speaking speed, and rhythm.	Full Text level
+PronScore	Overall score of the pronunciation quality of the given speech. PronScore is calculated from AccuracyScore, FluencyScore, CompletenessScore, and ProsodyScore with weight, provided that ProsodyScore and CompletenessScore are available. If either of them isn't available, PronScore won't consider that score.	Full Text level
+ErrorType	This value indicates the error type compared to the reference text. Options include whether a word is omitted, inserted, or improperly inserted with a break. It also indicates a missing break at punctuation. It also indicates whether a word is badly pronounced, or monotonically rising, falling, or flat on the utterance. Possible values are None for no error on this word, Omission, Insertion, Mispronunciation, UnexpectedBreak, MissingBreak, and Monotone. The error type can be Mispronunciation when the pronunciation AccuracyScore for a word is below 60.	Word level
+Unscripted assessment results
+This table lists some of the key pronunciation assessment results for the unscripted assessment, or speaking scenario.
+
+ Note
+
+Prosody assessment is only available in the en-US locale. For unscripted assessment, the speech-to-text (STT) model used is different from Azure STT. If you need assessment based on highly accurate recognized text, we recommend first calling Azure STT to obtain the reference text, and then performing scripted assessment.
+
+Response parameter	Description	Granularity
+AccuracyScore	Pronunciation accuracy of the speech. Accuracy indicates how closely the phonemes match a native speaker's pronunciation. Syllable, word, and full text accuracy scores are aggregated from phoneme-level accuracy score, and refined with assessment objectives.	Phoneme level，
+Syllable level (en-US only)，
+Word level，
+Full Text level
+FluencyScore	Fluency of the given speech. Fluency indicates how closely the speech matches a native speaker's use of silent breaks between words.	Full Text level
+ProsodyScore	Prosody of the given speech. Prosody indicates how natural the given speech is, including stress, intonation, speaking speed, and rhythm.	Full Text level
+PronScore	Overall score of the pronunciation quality of the given speech. PronScore is calculated from AccuracyScore, FluencyScore, and ProsodyScore with weight, provided that ProsodyScore is available. If ProsodyScore isn't available, PronScore won't consider that score.	Full Text level
+ErrorType	A word is badly pronounced, improperly inserted with a break, or missing a break at punctuation. It also indicates whether a pronunciation is monotonically rising, falling, or flat on the utterance. Possible values are None for no error on this word, Mispronunciation, UnexpectedBreak, MissingBreak, and Monotone.	Word level
+The following table describes the prosody assessment results in more detail:
+
+Field	Description
+ProsodyScore	Prosody score of the entire utterance.
+Feedback	Feedback on the word level, including Break and Intonation.
+Break	
+ErrorTypes	Error types related to breaks, including UnexpectedBreak and MissingBreak. The current version doesn't provide the break error type. You need to set thresholds on the fields UnexpectedBreak – Confidence and MissingBreak – confidence to decide whether there's an unexpected break or missing break before the word.
+UnexpectedBreak	Indicates an unexpected break before the word.
+MissingBreak	Indicates a missing break before the word.
+Thresholds	Suggested thresholds on both confidence scores are 0.75. That means, if the value of UnexpectedBreak – Confidence is larger than 0.75, it has an unexpected break. If the value of MissingBreak – confidence is larger than 0.75, it has a missing break. While 0.75 is a value we recommend, it's better to adjust the thresholds based on your own scenario. If you want to have variable detection sensitivity on these two breaks, you can assign different thresholds to the UnexpectedBreak - Confidence and MissingBreak - Confidence fields.
+Intonation	Indicates intonation in speech.
+ErrorTypes	Error types related to intonation, currently supporting only Monotone. If the Monotone exists in the field ErrorTypes, the utterance is detected to be monotonic. Monotone is detected on the whole utterance, but the tag is assigned to all the words. All the words in the same utterance share the same monotone detection information.
+Monotone	Indicates monotonic speech.
+Thresholds (Monotone Confidence)	The fields Monotone - SyllablePitchDeltaConfidence are reserved for user-customized monotone detection. If you're unsatisfied with the provided monotone decision, adjust the thresholds on these fields to customize the detection according to your preferences.
+JSON result example
+The scripted pronunciation assessment results for the spoken word "hello" are shown as a JSON string in the following example.
+
+The phoneme alphabet is IPA.
+The syllables are returned alongside phonemes for the same word.
+You can use the Offset and Duration values to align syllables with their corresponding phonemes. For example, the starting offset (11700000) of the second syllable loʊ aligns with the third phoneme, l. The offset represents the time at which the recognized speech begins in the audio stream. The value is measured in 100-nanosecond units. To learn more about Offset and Duration, see response properties.
+There are five NBestPhonemes that correspond to the number of spoken phonemes requested.
+Within Phonemes, the most likely spoken phonemes was ə instead of the expected phoneme ɛ. The expected phoneme ɛ only received a confidence score of 47. Other potential matches received confidence scores of 52, 17, and 2.
+JSON
+{
+    "Id": "bbb42ea51bdb46d19a1d685e635fe173",
+    "RecognitionStatus": 0,
+    "Offset": 7500000,
+    "Duration": 13800000,
+    "DisplayText": "Hello.",
+    "NBest": [
+        {
+            "Confidence": 0.975003,
+            "Lexical": "hello",
+            "ITN": "hello",
+            "MaskedITN": "hello",
+            "Display": "Hello.",
+            "PronunciationAssessment": {
+                "AccuracyScore": 100,
+                "FluencyScore": 100,
+                "CompletenessScore": 100,
+                "PronScore": 100
+            },
+            "Words": [
+                {
+                    "Word": "hello",
+                    "Offset": 7500000,
+                    "Duration": 13800000,
+                    "PronunciationAssessment": {
+                        "AccuracyScore": 99.0,
+                        "ErrorType": "None"
+                    },
+                    "Syllables": [
+                        {
+                            "Syllable": "hɛ",
+                            "PronunciationAssessment": {
+                                "AccuracyScore": 91.0
+                            },
+                            "Offset": 7500000,
+                            "Duration": 4100000
+                        },
+                        {
+                            "Syllable": "loʊ",
+                            "PronunciationAssessment": {
+                                "AccuracyScore": 100.0
+                            },
+                            "Offset": 11700000,
+                            "Duration": 9600000
+                        }
+                    ],
+                    "Phonemes": [
+                        {
+                            "Phoneme": "h",
+                            "PronunciationAssessment": {
+                                "AccuracyScore": 98.0,
+                                "NBestPhonemes": [
+                                    {
+                                        "Phoneme": "h",
+                                        "Score": 100.0
+                                    },
+                                    {
+                                        "Phoneme": "oʊ",
+                                        "Score": 52.0
+                                    },
+                                    {
+                                        "Phoneme": "ə",
+                                        "Score": 35.0
+                                    },
+                                    {
+                                        "Phoneme": "k",
+                                        "Score": 23.0
+                                    },
+                                    {
+                                        "Phoneme": "æ",
+                                        "Score": 20.0
+                                    }
+                                ]
+                            },
+                            "Offset": 7500000,
+                            "Duration": 3500000
+                        },
+                        {
+                            "Phoneme": "ɛ",
+                            "PronunciationAssessment": {
+                                "AccuracyScore": 47.0,
+                                "NBestPhonemes": [
+                                    {
+                                        "Phoneme": "ə",
+                                        "Score": 100.0
+                                    },
+                                    {
+                                        "Phoneme": "l",
+                                        "Score": 52.0
+                                    },
+                                    {
+                                        "Phoneme": "ɛ",
+                                        "Score": 47.0
+                                    },
+                                    {
+                                        "Phoneme": "h",
+                                        "Score": 17.0
+                                    },
+                                    {
+                                        "Phoneme": "æ",
+                                        "Score": 2.0
+                                    }
+                                ]
+                            },
+                            "Offset": 11100000,
+                            "Duration": 500000
+                        },
+                        {
+                            "Phoneme": "l",
+                            "PronunciationAssessment": {
+                                "AccuracyScore": 100.0,
+                                "NBestPhonemes": [
+                                    {
+                                        "Phoneme": "l",
+                                        "Score": 100.0
+                                    },
+                                    {
+                                        "Phoneme": "oʊ",
+                                        "Score": 46.0
+                                    },
+                                    {
+                                        "Phoneme": "ə",
+                                        "Score": 5.0
+                                    },
+                                    {
+                                        "Phoneme": "ɛ",
+                                        "Score": 3.0
+                                    },
+                                    {
+                                        "Phoneme": "u",
+                                        "Score": 1.0
+                                    }
+                                ]
+                            },
+                            "Offset": 11700000,
+                            "Duration": 1100000
+                        },
+                        {
+                            "Phoneme": "oʊ",
+                            "PronunciationAssessment": {
+                                "AccuracyScore": 100.0,
+                                "NBestPhonemes": [
+                                    {
+                                        "Phoneme": "oʊ",
+                                        "Score": 100.0
+                                    },
+                                    {
+                                        "Phoneme": "d",
+                                        "Score": 29.0
+                                    },
+                                    {
+                                        "Phoneme": "t",
+                                        "Score": 24.0
+                                    },
+                                    {
+                                        "Phoneme": "n",
+                                        "Score": 22.0
+                                    },
+                                    {
+                                        "Phoneme": "l",
+                                        "Score": 18.0
+                                    }
+                                ]
+                            },
+                            "Offset": 12900000,
+                            "Duration": 8400000
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
+You can get pronunciation assessment scores for:
+
+Full text
+Words
+Syllable groups
+Phonemes in SAPI or IPA format
+Supported features per locale
+The following table summarizes which features that locales support. For more specifies, see the following sections. If the locales you require aren't listed in the following table for the supported feature, fill out this intake form for further assistance.
+
+Phoneme alphabet	IPA	SAPI
+Phoneme name	en-US	en-US, zh-CN
+Syllable group	en-US	en-US
+Spoken phoneme	en-US	en-US
+Syllable groups
+Pronunciation assessment can provide syllable-level assessment results. A word is typically pronounced syllable by syllable rather than phoneme by phoneme. Grouping in syllables is more legible and aligned with speaking habits.
+
+Pronunciation assessment supports syllable groups only in en-US with IPA and with SAPI.
+
+The following table compares example phonemes with the corresponding syllables.
+
+Sample word	Phonemes	Syllables
+technological	teknələdʒɪkl	tek·nə·lɑ·dʒɪkl
+hello	hɛloʊ	hɛ·loʊ
+luck	lʌk	lʌk
+photosynthesis	foʊtəsɪnθəsɪs	foʊ·tə·sɪn·θə·sɪs
+To request syllable-level results along with phonemes, set the granularity configuration parameter to Phoneme.
+
+Phoneme alphabet format
+Pronunciation assessment supports phoneme name in en-US with IPA and in en-US and zh-CN with SAPI.
+
+For locales that support phoneme name, the phoneme name is provided together with the score. Phoneme names help identify which phonemes were pronounced accurately or inaccurately. For other locales, you can only get the phoneme score.
+
+The following table compares example SAPI phonemes with the corresponding IPA phonemes.
+
+Sample word	SAPI Phonemes	IPA phonemes
+hello	h eh l ow	h ɛ l oʊ
+luck	l ah k	l ʌ k
+photosynthesis	f ow t ax s ih n th ax s ih s	f oʊ t ə s ɪ n θ ə s ɪ s
+To request IPA phonemes, set the phoneme alphabet to IPA. If you don't specify the alphabet, the phonemes are in SAPI format by default.
+
+JavaScript
+var pronunciationAssessmentConfig = SpeechSDK.PronunciationAssessmentConfig.fromJSON("{\"referenceText\":\"good morning\",\"gradingSystem\":\"HundredMark\",\"granularity\":\"Phoneme\",\"phonemeAlphabet\":\"IPA\"}");
+Assess spoken phonemes
+With spoken phonemes, you can get confidence scores that indicate how likely the spoken phonemes matched the expected phonemes.
+
+Pronunciation assessment supports spoken phonemes in en-US with IPA and with SAPI.
+
+For example, to obtain the complete spoken sound for the word Hello, you can concatenate the first spoken phoneme for each expected phoneme with the highest confidence score. In the following assessment result, when you speak the word hello, the expected IPA phonemes are h ɛ l oʊ. However, the actual spoken phonemes are h ə l oʊ. You have five possible candidates for each expected phoneme in this example. The assessment result shows that the most likely spoken phoneme was ə instead of the expected phoneme ɛ. The expected phoneme ɛ only received a confidence score of 47. Other potential matches received confidence scores of 52, 17, and 2.
+
+JSON
+{
+    "Id": "bbb42ea51bdb46d19a1d685e635fe173",
+    "RecognitionStatus": 0,
+    "Offset": 7500000,
+    "Duration": 13800000,
+    "DisplayText": "Hello.",
+    "NBest": [
+        {
+            "Confidence": 0.975003,
+            "Lexical": "hello",
+            "ITN": "hello",
+            "MaskedITN": "hello",
+            "Display": "Hello.",
+            "PronunciationAssessment": {
+                "AccuracyScore": 100,
+                "FluencyScore": 100,
+                "CompletenessScore": 100,
+                "PronScore": 100
+            },
+            "Words": [
+                {
+                    "Word": "hello",
+                    "Offset": 7500000,
+                    "Duration": 13800000,
+                    "PronunciationAssessment": {
+                        "AccuracyScore": 99.0,
+                        "ErrorType": "None"
+                    },
+                    "Syllables": [
+                        {
+                            "Syllable": "hɛ",
+                            "PronunciationAssessment": {
+                                "AccuracyScore": 91.0
+                            },
+                            "Offset": 7500000,
+                            "Duration": 4100000
+                        },
+                        {
+                            "Syllable": "loʊ",
+                            "PronunciationAssessment": {
+                                "AccuracyScore": 100.0
+                            },
+                            "Offset": 11700000,
+                            "Duration": 9600000
+                        }
+                    ],
+                    "Phonemes": [
+                        {
+                            "Phoneme": "h",
+                            "PronunciationAssessment": {
+                                "AccuracyScore": 98.0,
+                                "NBestPhonemes": [
+                                    {
+                                        "Phoneme": "h",
+                                        "Score": 100.0
+                                    },
+                                    {
+                                        "Phoneme": "oʊ",
+                                        "Score": 52.0
+                                    },
+                                    {
+                                        "Phoneme": "ə",
+                                        "Score": 35.0
+                                    },
+                                    {
+                                        "Phoneme": "k",
+                                        "Score": 23.0
+                                    },
+                                    {
+                                        "Phoneme": "æ",
+                                        "Score": 20.0
+                                    }
+                                ]
+                            },
+                            "Offset": 7500000,
+                            "Duration": 3500000
+                        },
+                        {
+                            "Phoneme": "ɛ",
+                            "PronunciationAssessment": {
+                                "AccuracyScore": 47.0,
+                                "NBestPhonemes": [
+                                    {
+                                        "Phoneme": "ə",
+                                        "Score": 100.0
+                                    },
+                                    {
+                                        "Phoneme": "l",
+                                        "Score": 52.0
+                                    },
+                                    {
+                                        "Phoneme": "ɛ",
+                                        "Score": 47.0
+                                    },
+                                    {
+                                        "Phoneme": "h",
+                                        "Score": 17.0
+                                    },
+                                    {
+                                        "Phoneme": "æ",
+                                        "Score": 2.0
+                                    }
+                                ]
+                            },
+                            "Offset": 11100000,
+                            "Duration": 500000
+                        },
+                        {
+                            "Phoneme": "l",
+                            "PronunciationAssessment": {
+                                "AccuracyScore": 100.0,
+                                "NBestPhonemes": [
+                                    {
+                                        "Phoneme": "l",
+                                        "Score": 100.0
+                                    },
+                                    {
+                                        "Phoneme": "oʊ",
+                                        "Score": 46.0
+                                    },
+                                    {
+                                        "Phoneme": "ə",
+                                        "Score": 5.0
+                                    },
+                                    {
+                                        "Phoneme": "ɛ",
+                                        "Score": 3.0
+                                    },
+                                    {
+                                        "Phoneme": "u",
+                                        "Score": 1.0
+                                    }
+                                ]
+                            },
+                            "Offset": 11700000,
+                            "Duration": 1100000
+                        },
+                        {
+                            "Phoneme": "oʊ",
+                            "PronunciationAssessment": {
+                                "AccuracyScore": 100.0,
+                                "NBestPhonemes": [
+                                    {
+                                        "Phoneme": "oʊ",
+                                        "Score": 100.0
+                                    },
+                                    {
+                                        "Phoneme": "d",
+                                        "Score": 29.0
+                                    },
+                                    {
+                                        "Phoneme": "t",
+                                        "Score": 24.0
+                                    },
+                                    {
+                                        "Phoneme": "n",
+                                        "Score": 22.0
+                                    },
+                                    {
+                                        "Phoneme": "l",
+                                        "Score": 18.0
+                                    }
+                                ]
+                            },
+                            "Offset": 12900000,
+                            "Duration": 8400000
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
+To indicate whether, and how many potential spoken phonemes to get confidence scores for, set the NBestPhonemeCount parameter to an integer value such as 5.
+
+JavaScript
+var pronunciationAssessmentConfig = SpeechSDK.PronunciationAssessmentConfig.fromJSON("{\"referenceText\":\"good morning\",\"gradingSystem\":\"HundredMark\",\"granularity\":\"Phoneme\",\"phonemeAlphabet\":\"IPA\",\"nBestPhonemeCount\":5}");
+Pronunciation score calculation
+Pronunciation scores are calculated by weighting accuracy, prosody, fluency, and completeness scores based on specific formulas for reading and speaking scenarios.
+
+When sorting the scores of accuracy, prosody, fluency, and completeness from low to high (if each score is available) and representing the lowest score to the highest score as s0 to s3, the pronunciation score is calculated as follows:
+
+For reading scenario:
+
+With prosody score: PronScore = 0.4 * s0 + 0.2 * s1 + 0.2 * s2 + 0.2 * s3
+Without prosody score: PronScore = 0.6 * s0 + 0.2 * s1 + 0.2 * s2
+For the speaking scenario (the completeness score isn't applicable):
+
+With prosody score: PronScore = 0.6 * s0 + 0.2 * s1 + 0.2 * s2
+Without prosody score: PronScore = 0.6 * s0 + 0.4 * s1
+This formula provides a weighted calculation based on the importance of each score, ensuring a comprehensive evaluation of pronunciation.
+
+Content assessment
+ Important
+
+Content assessment (preview) is retired from Speech SDK versions 1.46.0 and later. As an alternative, you can use Azure OpenAI in Microsoft Foundry Models to get content assessment results as described in this section.
+
+For some recognized speech, you might also want to get content assessment results for vocabulary, grammar, and topic relevance. You can use a chat model such as Azure OpenAI gpt-4o to get the content assessment results. For more information about using chat models, see Azure OpenAI models and the Azure AI Model Inference API chat completions reference documentation.
+
+The user and system messages are used to set the context for the chat model. In the following example, the user message contains the essay to be assessed, and the system message provides instructions on how to evaluate the essay.
+
+JSON
+{
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are an English teacher and please help to grade a student's essay from vocabulary and grammar and topic relevance on how well the essay aligns with the title, and output format as: {\"vocabulary\": *.*(0-100), \"grammar\": *.*(0-100), \"topic\": *.*(0-100)}."
+    },
+    {
+      "role": "user",
+      "content": "Example1: this essay: \"sampleSentence1\" has vocabulary and grammar scores of ** and **, respectively. Example2: this essay: \"sampleSentence2\" has vocabulary and grammar scores of ** and **, respectively. Example3: this essay: \"sampleSentence3\" has vocabulary and grammar scores of ** and **, respectively. The essay for you to score is \"sendText\", and the title is \"topic\". The transcript is from speech recognition so that please first add punctuations when needed, remove duplicates and unnecessary un uh from oral speech, then find all the misuse of words and grammar errors in this essay, find advanced words and grammar usages, and finally give scores based on this information. Please only respond as this format {\"vocabulary\": *.*(0-100), \"grammar\": *.*(0-100)}, \"topic\": *.*(0-100)}. [THE TRANSCRIPT FROM SPEECH RECOGNITION IS REDACTED FOR BREVITY]"
+    }
+  ]
+}
+Related content
+Learn about quality benchmark.
+Try pronunciation assessment in the studio.
+Check out an easy-to-deploy Pronunciation Assessment demo.
+Watch the video demo of pronunciation assessment.
+Additional resources
+Documentation
+
+How to use pronunciation assessment in the Microsoft Foundry portal - Foundry Tools
+
+The pronunciation assessment tool in the Microsoft Foundry portal gives you feedback on the accuracy and fluency of your speech, no coding required.
+
+Language learning with Azure Speech in Foundry Tools - Foundry Tools
+
+Learn about how Azure Speech in Foundry Tools can be used to learn languages.
+
+Interactive language learning with pronunciation assessment - Foundry Tools
+
+Interactive language learning with pronunciation assessment gives you instant feedback on pronunciation, fluency, prosody, grammar, and vocabulary through interactive chats.
+
+Show 3 more
+Training
+
+Module
+
+Create speech-enabled apps with Microsoft Foundry - Training
+
+Create speech-enabled apps with Microsoft Foundry.
+
+Events
+
+OSS AI Summit: Building with LangChain
+
+Dec 11, 12 AM - Dec 11, 2 AM
+
+Build agents with LangChain, MCP, and Azure AI to create faster, smarter AI apps
+
+Learn OSS AI skills
+Last updated on 11/21/2025
+In this article
+Availability and pricing
+Streaming vs. continuous mode
+Set configuration parameters
+Get pronunciation assessment results
+Supported features per locale
+Pronunciation score calculation
+Content assessment
+Related content
+Was this page helpful?
+
+Manage cookies
+AI Disclaimer
+Previous Versions
+Blog
+Contribute
+Privacy
+Terms of Use
+Trademarks
+© Microsoft 2025
+
+
+根据文中的技术文档，帮我写一个nodejs程序，能够给出一个例句，让用户跟读，然后评测用户的发音是否准确，给出一个得分和具体建议。
